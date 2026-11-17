@@ -28,14 +28,17 @@ Class xPhoto{
      */
     
     Public static xNAbySyGS $Main;
+    public xNAbySyGS $xMain;
+
     Public $DossierPhoto ;
     public $FICHIERS ;
     public $ExtentionAccepte ;
     public $maxSize ;    //Voir dans le Constructor
     public string $DossierMiniature ;
 
-    public function __construct(xNAbySyGS $NAbySY,$DossierPhoto= 'photos', ?bool $IgnoreCltTechnoWEBFolder=false){
-        self::$Main=$NAbySY ;
+    public function __construct(xNAbySyGS $NAbySy,$DossierPhoto= 'photos', ?bool $IgnoreCltTechnoWEBFolder=false){
+        self::$Main=$NAbySy ;
+        $this->xMain=$NAbySy;
         $this->maxSize=50*MB ;
 
         $this->DossierPhoto=$DossierPhoto ;
@@ -58,7 +61,7 @@ Class xPhoto{
         if (!file_exists($this->DossierMiniature)) {
             mkdir($this->DossierMiniature, 0777, true);
         }
-        
+
         if (isset($_FILES)){
             $this->FICHIERS=$_FILES ;
         }
@@ -304,14 +307,22 @@ Class xPhoto{
      */
     public function createImageThump(string $fichierImageSrc, string $destFileNameSansExtention){
         $sourceProperties=false;
-        $Debugger=new xORMHelper( $this->Boutique->Main,null,false,'journal');
+        $Debugger=new xORMHelper( $this->xMain,null,false,'journal');
+        if ($fichierImageSrc === '' || !is_file($fichierImageSrc)){
+            $Debugger->AddToLog("photo.createImageThump: fichier source absent : '".$fichierImageSrc."'");
+            return ;
+        }
 
         try{
             $fileExt = pathinfo($fichierImageSrc, PATHINFO_EXTENSION);
             $sourceProperties = getimagesize($fichierImageSrc);
-        }catch (Exception $ex){
+        }catch (\Throwable $ex){
             $Debugger->AddToLog("Err dans photo.createImageThump: Impossible de créer la miniature pour ".$fichierImageSrc);
             $Debugger->AddToLog("Exception: ".$ex->getMessage());
+            return ;
+        }
+        if ($sourceProperties === false){
+            $Debugger->AddToLog("photo.createImageThump: ".$fichierImageSrc." n'est pas une image lisible");
             return ;
         }
         

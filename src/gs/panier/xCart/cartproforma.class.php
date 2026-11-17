@@ -309,7 +309,7 @@ class xCartProForma{
 	  $this->Existe=false ;
 	  $this->DejaValider(true);
 	  $nvListe=array() ;
-	  foreach ($this->MaBoutique->ListePanier as $P){
+	  foreach ($this->MaBoutique->ListePanier ?? [] as $P){
 		  if ($P->Id !== $this->Id){			  
 			  array_push($nvListe,$P);
 		  }		  

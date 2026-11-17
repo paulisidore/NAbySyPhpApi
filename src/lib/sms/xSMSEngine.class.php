@@ -60,15 +60,71 @@ use NAbySy\xNAbySyGS;
                 $SmsForSend->MyRS->TextMessage=$SmsForSend->Message ;
                 $SmsForSend->MyRS->TextReponse='';
                 $SmsForSend->MyRS->NbTentative=0 ;
-                $SmsForSend->MyRS->HttpHeader=$SmsForSend->HttpHeader ;
+                // [CORRECTIF 2026-10-25] l'en-tête est stocké en texte JSON (chemin Sonatel : tableau vide par défaut)
+                $SmsForSend->MyRS->HttpHeader=is_string($SmsForSend->HttpHeader) ? $SmsForSend->HttpHeader : json_encode($SmsForSend->HttpHeader ?? []) ;
                 /*var_dump($SmsForSend);
                 exit ;
                 */
                 $SmsForSend->Enregistrer();
+                // [CORRECTIF 2026-10-25] Envoi immédiat si aucun observateur ne l'a fait pendant l'enregistrement
+                // (les SMS restaient sinon « SMS_EN_ATTENTE » : aucune tâche ne reprend la file dans l'API).
+                self::EnvoyerSiEnAttente($SmsForSend);
                 return true ;
             }
             $Erreur='Erreur inconnue.';
             return false ;
+        }
+
+        /**
+         * [AJOUT 2026-10-25] Envoie tout de suite un SMS resté « SMS_EN_ATTENTE » après son enregistrement.
+         * Si un observateur l'a déjà envoyé (état changé), rien n'est fait : pas de double envoi.
+         */
+        public static function EnvoyerSiEnAttente(xMessageSMS $Msg):bool{
+            if ((int)$Msg->IdEnvoie <= 0){
+                return false;
+            }
+            $Ligne = new \NAbySy\ORM\xORMHelper(self::$Main, (int)$Msg->IdEnvoie, false, 'smsenginerpt');
+            if ((string)$Ligne->Etat !== xMessageSMS::SMS_EN_ATTENTE){
+                return true;
+            }
+            $Reponse = self::EnvoyerMessage($Msg);
+            $TxErr = '';
+            $Ok = $Msg->TraiterReponse($Reponse, $TxErr);
+            if ($Ok){
+                $Msg->MyRS->Etat = xMessageSMS::SMS_ENVOYE;
+                $Msg->MyRS->DateEnvoie = date('Y-m-d');
+                $Msg->MyRS->HeureEnvoie = date('H:i:s');
+            }else{
+                $Msg->MyRS->Etat = xMessageSMS::SMS_NON_ENVOYE;
+                $Msg->MyRS->NbTentative = (int)$Msg->MyRS->NbTentative + 1;
+                if (trim((string)$Msg->MyRS->TextErreur) === ''){
+                    $Msg->MyRS->TextErreur = $Reponse !== '' ? $Reponse : ($TxErr !== '' ? $TxErr : 'Aucune réponse du fournisseur SMS');
+                }
+                self::$Main::$Log->Write("SMS non envoyé à ".$Msg->Destinataire." : ".$Msg->MyRS->TextErreur);
+            }
+            $Msg->MyRS->Enregistrer();
+            return $Ok;
+        }
+
+        /**
+         * [AJOUT 2026-10-25] Envoie un message au fournisseur et renvoie sa réponse brute.
+         * Passerelle Sonatel (api.orangesmspro.sn) : authentification HTTP Basic « login:token »
+         * et paramètres signés (token, timestamp, key…) envoyés dans le corps POST, recalculés au moment de l'envoi.
+         * Sans l'authentification Basic, la passerelle répond « HTTP ERROR 401 Unauthorized ».
+         */
+        public static function EnvoyerMessage(xMessageSMS $Msg):string{
+            $Operateur = $Msg->OSmsDLR ?? null;
+            if ($Operateur instanceof xSMSOrange && xSMSOrange::$useSonatelProvider){
+                $Params = $Operateur->GetQueryParameters($Msg);
+                return (string)self::EnvoieRequeteteAvecAuth($Msg->URL, (string)xSMSOrange::$SonatelSMSLogin, (string)xSMSOrange::$SonatelToken, [], null, CURLOPT_POST, http_build_query($Params));
+            }
+            $Entetes = $Msg->HttpHeader ?? [];
+            if (is_string($Entetes)){
+                $Entetes = json_decode($Entetes, true) ?: [];
+            }elseif (is_object($Entetes)){
+                $Entetes = (array)$Entetes;
+            }
+            return (string)self::EnvoieRequette($Msg->URL, (array)$Msg->Paramtres, array_values((array)$Entetes), CURLOPT_POST, (string)$Msg->Message);
         }
 
         public static function TraiterFileEnvoie(){
@@ -238,7 +294,7 @@ use NAbySy\xNAbySyGS;
             if (curl_errno($ch)) {
                 $result = curl_error($ch).'<>'.$result;
                 self::$Main::$Log->AddToLog(__FILE__." Ligne: ".__LINE__." ERR SMS : " . $result);
-                var_dump($result);
+                // [CORRECTIF 2026-10-25] var_dump retiré : il cassait la réponse JSON de l'API
             }else{
                 $info = curl_getinfo($ch);
                 //var_dump($info);

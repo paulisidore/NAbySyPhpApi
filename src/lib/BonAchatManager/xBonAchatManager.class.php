@@ -489,7 +489,6 @@ use NAbySy\xNAbySyGS;
                 //On récupere la configuration
                 $string = file_get_contents($FichierConfig);                
                 $Parametre = json_decode($string, false);
-                //var_dump($Parametre);
                 if (isset($Parametre)){
                     if (is_object($Parametre)){
                         self::$CONFIG=$Parametre; 

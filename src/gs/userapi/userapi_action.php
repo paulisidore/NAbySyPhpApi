@@ -88,7 +88,13 @@ use NAbySy\xUser;
             $Lst=$Utilisateur->ChargeListe($Critere);
             $Reponse=new xNotification();
             $Reponse->Autres="Liste des Utilisateurs";
-            $Reponse->Contenue=$nabysy->SQLToJSON($Lst);
+            $Liste = [];
+            while ($rw = $Lst->fetch_assoc()) {
+                unset($rw['Password']);
+                unset($rw['PASSWORD']);
+                $Liste[] = $rw ;
+            }
+            $Reponse->Contenue=$Liste; // $nabysy->SQLToJSON($Lst);
             echo json_encode($Reponse);            
             
             exit;

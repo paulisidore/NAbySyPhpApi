@@ -370,7 +370,6 @@ class xCart{
 	if(!empty($panier)){
 		  foreach($panier as $P){ 
 			if ($P['vId']==$vId){
-				//var_dump($P);
 				if ($P['IsPdtClown']){
 					$PdtNC=new xProduitNC($this->MaBoutique->Main,null,false,null,null,$P['CodeBar']);
 					if ($P['CodeBar'] == $PdtNC->CodeBar){

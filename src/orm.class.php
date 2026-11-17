@@ -440,8 +440,6 @@ class xORMHelper implements IORMHelper {
         }
 
         if($this->Table == "boutique" && !$this->UseMasterLink){
-            var_dump($this->Table);
-            var_dump(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,3));
             echo "On doit utiliser la connexion master avec la boutique";exit;
         }
 
@@ -857,7 +855,7 @@ class xORMHelper implements IORMHelper {
             foreach ($this->ListeChampDB as $Champ){
                 $TypeChamp=get_class($Champ);
                 if ($TypeChamp =='NAbySy\ORM\xChampDB'){
-                    if (!is_object($Champ->Valeur)){
+                    if (!is_object($Champ->Valeur)  && !is_array($Champ->Valeur) ){
                         $CanAdd = true;
                         if ($IgnoreID && strtoupper($Champ->Nom) =="ID"){
                             $CanAdd = false;

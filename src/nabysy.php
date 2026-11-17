@@ -2475,7 +2475,7 @@ Class xNAbySyGS
 				if(isset($Arguments[2]) && is_object($Arguments[2])){
 					$oOrm = $Arguments[2];
 				}
-				for ($x=0;$x++;$x<count($Arguments)-1){
+				for ($x=0;$x<count($Arguments);$x++){
 					$Param[$x]=$Arguments[$x];
 				}
 			}

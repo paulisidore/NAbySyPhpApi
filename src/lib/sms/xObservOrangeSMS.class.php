@@ -46,7 +46,28 @@ class xObservOrangeSMS extends \NAbySy\OBSERVGEN\xObservGen  {
         }        
         $this->LObs=$Lst ;
         parent::__construct($NAbySy,$ObserveurName,$Lst) ;
+        // [CORRECTIF 2026-10-25] observateur actif dès sa création (comme le modèle xObservGenTemplate)
+        $this->State(true);
 
+    }
+
+    /**
+     * [CORRECTIF 2026-10-25] Point d'entrée des évènements de la version actuelle du framework :
+     * xNAbySyGS::RaiseEvent() appelle désormais Raise(xEventArg). L'implémentation de base
+     * (xObservGen::Raise) ne fait que stopper la propagation : sans ce relais, RaiseEvent() n'était
+     * jamais appelé et les SMS restaient « SMS_EN_ATTENTE » dans smsenginerpt.
+     * L'argument attendu par RaiseEvent() est l'Id de la ligne smsenginerpt concernée.
+     */
+    public function Raise(\NAbySy\OBSERVGEN\xEventArg $EventArg): \NAbySy\OBSERVGEN\xEventReponse {
+        $Source = $EventArg->ORMObject ?? $EventArg->OtherObject;
+        $Reponse = new \NAbySy\OBSERVGEN\xEventReponse(false, null, $Source);
+        $Arg = isset($EventArg->ORMObject) ? (int)$EventArg->ORMObject->Id : ($EventArg->ListeArgs[1] ?? null);
+        try {
+            $this->RaiseEvent($EventArg->ClassName, $EventArg->EventType, $Arg);
+        } catch (\Throwable $e) {
+            $this->Main::$Log->Write("xObservOrangeSMS: erreur pendant ".$EventArg->EventType." : ".$e->getMessage());
+        }
+        return $Reponse;
     }
 
     public function RaiseEvent(string $ClassName,string $EventType,&$EventArg){
@@ -95,8 +116,8 @@ class xObservOrangeSMS extends \NAbySy\OBSERVGEN\xObservGen  {
             if ($Message->IdEnvoie==$IdEnvoie){
                 //var_dump($Message->MyRS->Etat);
                 if ($Message->MyRS->Etat==xMessageSMS::SMS_EN_ATTENTE){
-                    $Message->MyRS->Etat==xMessageSMS::SMS_ENCOUR_ENVOIE;
-                    $reponse=$this->Main::$SMSEngine::EnvoieRequette($Message->URL,$Message->Paramtres,$Message->HttpHeader,CURLOPT_POST,$Message->Message);
+                    $Message->MyRS->Etat=xMessageSMS::SMS_ENCOUR_ENVOIE; // [CORRECTIF 2026-10-25] « == » ne faisait rien
+                    $reponse=\NAbySy\Lib\Sms\xSMSEngine::EnvoyerMessage($Message); // [CORRECTIF 2026-10-25] authentification Sonatel
                     if (!$Message->TraiterReponse($reponse,$TxErr)){
                         //Erreur d'envoie
                         $Message->DernierreErreur=$TxErr ;

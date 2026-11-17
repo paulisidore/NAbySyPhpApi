@@ -262,12 +262,16 @@ Class xAuth
         if (xNAbySyGS::isRunFromCLI()){
 			return null ;
 		}
-        $headers = getallheaders();
-        if (!isset($headers['Authorization'])) {
+        // [2026-10-24] Nom d'en-tête insensible à la casse : en HTTP/2 (navigateur → ingress-nginx),
+        // l'en-tête arrive en minuscules (« authorization ») et getallheaders() conserve cette casse.
+        $headers = function_exists('getallheaders') ? array_change_key_case((array)getallheaders(), CASE_LOWER) : [];
+        $auth = $headers['authorization']
+            ?? $_SERVER['HTTP_AUTHORIZATION']
+            ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+            ?? null;
+        if (!isset($auth) || trim((string)$auth) === '') {
             return null;
         }
-        
-        $auth = $headers['Authorization'];
         
         // Format attendu : "Bearer TOKEN"
         if (preg_match('/Bearer\s+(.*)$/i', $auth, $matches)) {

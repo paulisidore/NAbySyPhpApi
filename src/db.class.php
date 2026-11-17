@@ -180,6 +180,12 @@ use xDBStateFullSet;
                 $ValDefaut = '';
             }
             $TxSQL="ALTER TABLE ".$NomTable." ".$AddOrChange." `".$NomChamp."` ".$TypeVar." NOT NULL DEFAULT '".$ValDefaut."' " ;
+            if(strtolower($AddOrChange)=='change'){
+                $TxSQL="ALTER TABLE ".$NomTable." ".$AddOrChange." ".$NomChamp." ".$NomChamp." ".$TypeVar." NOT NULL DEFAULT '".$ValDefaut."' " ;
+            }elseif(strtolower($AddOrChange)=='modify'){
+                $TxSQL="ALTER TABLE ".$NomTable." ".$AddOrChange." ".$NomChamp." ".$TypeVar." NOT NULL DEFAULT '".$ValDefaut."' " ;
+            }
+            
             $TxSQL = str_replace("``","`",$TxSQL) ;
             
             $CanDebug = ($this->Main->ActiveDebug<0 || xNAbySyGS::$LogLevel>4) && xNAbySyGS::$LogLevel > 2 ;
