@@ -168,9 +168,8 @@ use NAbySy\xUser;
         }
         if(isset($_REQUEST['IsModuleConnexion'])){
             if ((int)$_REQUEST['IsModuleConnexion']>0){
-                if ($Password==""){
-                    $Password = $User->Password ;
-                }
+                // Connexion d'un module : le poste client n'est pas enregistré.
+                // Le mot de passe reste obligatoire (il n'est plus repris de la base). Les modules devront passer leurs token en mot de passe
                 $nabysy->NomPosteClient="";
                 $nabysy->IdPosteClient=0;
             }

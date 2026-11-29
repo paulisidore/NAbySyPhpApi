@@ -248,6 +248,21 @@ Class xNAbySyGS
 	public static int $AUTH_DUREE_SESSION = 3600 * 3 ;
 
 	/**
+	 * Clé de signature des jetons JWT.
+	 * Priorité : constante __JWT_KEY__, puis variable d'environnement NABYSY_JWT_KEY, puis "nabysygscloud".
+	 * Modifiable avant N::Init() avec xNAbySyGS::SetAuthJWTKey().
+	 */
+	public static string $AUTH_JWT_KEY = "nabysygscloud" ;
+
+	// --- ordre des actions (utilisé par gs_api.php, proposition 03) ---
+	/**
+	 * false (défaut, comportement actuel) : actions du framework puis de l'application hôte.
+	 * true : actions de l'application hôte d'abord, ce qui permet de redéfinir une action du framework.
+	 * Réglage : constante __HOST_ACTIONS_FIRST__ ou variable d'environnement NABYSY_HOST_ACTIONS_FIRST=1.
+	 */
+	public static bool $HOST_ACTIONS_FIRST = false ;
+
+	/**
 	 * Si fournit, la variable sera compléter à la racine du site web qui heberge NAbySY
 	 * @var null|string
 	 */
@@ -1323,8 +1338,10 @@ Class xNAbySyGS
 						}
 					}
 					$IdUtilisateur=$Usr->user_id ;
-					$this->IdPosteClient=$Usr->IdPoste;
-					$this->NomPosteClient=$Usr->NomPoste;
+					$this->IdPosteClient=(int)($Usr->IdPoste ?? 0);
+					if (isset($Usr->NomPoste) && $Usr->NomPoste !== ''){
+						$this->NomPosteClient=(string)$Usr->NomPoste;
+					}
 				}else{
 					$this->AllowCORS();
 					http_response_code(401); 
@@ -1350,12 +1367,14 @@ Class xNAbySyGS
 			$this->UserToken=$Auth->GetToken($this->User);
 		}
 		
-		if (isset($_REQUEST['IdUser'])){
-			$IdUser=$_REQUEST['IdUser'] ;
+		if (isset($_REQUEST['IdUser']) && (self::$NO_AUTH || self::isRunFromCLI())){
+			// Réservé au développement (NO_AUTH) et à la CLI : jamais en production
+			$IdUser=(int)$_REQUEST['IdUser'] ;
 			$this->User=new xUser($this,$IdUser) ;
 			$Auth=new xAuth($this) ;
 			$this->UserToken=$Auth->GetToken($this->User);
 		}
+
 		if(!self::$TECHNOWEB_ACTIVE){
 			$this->Parametre = new xORMHelper($this,1,true,'parametre');
 			if(!$this->Parametre->TableExisteInDataBase()){
@@ -1809,7 +1828,8 @@ Class xNAbySyGS
 			}
 			
 			$CanLoad=true;
-			if(isset($this->User) && $this->User->Id == $UserToken->user_id && $this->User->Boutique->Id == $UserToken->IdBoutique){
+			$IdBoutToken = (int)($UserToken->IdBoutique ?? $UserToken->boutique_id ?? 0);
+			if(isset($this->User) && $this->User->Id == $UserToken->user_id && $this->User->Boutique->Id == $IdBoutToken){
 				$CanLoad=false;
 			}
 			if($CanLoad){
@@ -3181,6 +3201,9 @@ Class xNAbySyGS
 		string $MasterDataBase="nabysygs", string $Server="127.0.0.1", string $DBUser="root", string $DBPwd="", int $DBPort=3306,
 		?string $baseDir = null, ?bool $DesableTokenAuth=true, ?bool $InitialSetup=false):xNAbySyGS{
 		
+		self::ChargeAuthJWTKey();
+		self::ChargeOptionsHote();
+
 		if(isset($baseDir)){
 			if( $baseDir !==''){
 				self::$BASEDIR = $baseDir ;
@@ -3231,6 +3254,38 @@ Class xNAbySyGS
 	 */
 	public static function SetSendAuthReponse(bool $SendReponse=true){
 		self::$SendAuthReponse=$SendReponse;
+	}
+
+	/**
+	 * Définit la clée privée de décodage des token JWT
+	 * @param string $Key 
+	 * @return bool 
+	 */
+	public static function SetAuthJWTKey(string $Key):bool{
+		if(trim($Key) === ''){
+			return false;
+		}
+		self::$AUTH_JWT_KEY = $Key ;
+		return true;
+	}
+
+	private static function ChargeAuthJWTKey():void{
+		if (defined('__JWT_KEY__') && trim((string)constant('__JWT_KEY__')) !== '') {
+			self::$AUTH_JWT_KEY = (string)constant('__JWT_KEY__');
+			return;
+		}
+		$Env = getenv('NABYSY_JWT_KEY');
+		if ($Env !== false && trim($Env) !== '') {
+			self::$AUTH_JWT_KEY = $Env;
+		}
+	}
+
+	private static function ChargeOptionsHote():void{
+		if (defined('__HOST_ACTIONS_FIRST__')) {
+			self::$HOST_ACTIONS_FIRST = (bool)constant('__HOST_ACTIONS_FIRST__');
+		} elseif (($EnvOrdre = getenv('NABYSY_HOST_ACTIONS_FIRST')) !== false && $EnvOrdre !== '') {
+			self::$HOST_ACTIONS_FIRST = in_array(strtolower($EnvOrdre), ['1', 'true', 'oui', 'yes'], true);
+		}
 	}
 
 	/**
@@ -3940,7 +3995,10 @@ Class xNAbySyGS
 	 * @param bool $NoRetournError 
 	 * @return object|null 
 	 */
-	public static function DecodeJWToken(string $JWT_TOKEN, ?string $Key="nabysygscloud",?string $Algo='HS256',$NoRetournError=true){
+	public static function DecodeJWToken(string $JWT_TOKEN, ?string $Key=null,?string $Algo='HS256',$NoRetournError=true){
+		if(!isset($Key) || $Key === ''){
+			$Key = self::$AUTH_JWT_KEY;
+		}
         $decoded=null;
         if (isset($JWT_TOKEN)){
             try{

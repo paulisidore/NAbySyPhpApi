@@ -25,7 +25,10 @@ Class xAuth
      */
     public static array $ColonneToIgnore = []; // ['password', 'CanUseMod_%', 'ACCES_BOUTIQUE_%', 'DebugSelect', 'derniere_connexion', 'connexion']; 
 
-    public function __construct(xNAbySyGS $nabysy,$duree_exp_seconde=3600, xUser $User=null, string $key="nabysygscloud", string $Algo='HS256'){
+    public function __construct(xNAbySyGS $nabysy,$duree_exp_seconde=3600, xUser $User=null, ?string $key=null, string $Algo='HS256'){
+        if (!isset($key) || $key === '') {
+            $key = xNAbySyGS::$AUTH_JWT_KEY;
+        }
         $token = self::extractFromHeader();
         if (!isset($_REQUEST['Token']) && is_string($token) && $token !=="" ){
             $_REQUEST['Token'] = $token ;
@@ -38,8 +41,14 @@ Class xAuth
                 if(isset($decoded) && is_object($decoded)){
                     $nabysy->UserConnectedByToken = true;
                     //var_dump($decoded);exit;
-                    if(isset($decoded->IdBoutique) && (int)$decoded->IdBoutique>0){
-                        $BoutToken=$nabysy->GetBoutiqueByID((int)$decoded->IdBoutique);
+                    $IdBoutToken = 0;
+                    if (isset($decoded->IdBoutique) && (int)$decoded->IdBoutique > 0) {
+                        $IdBoutToken = (int)$decoded->IdBoutique;
+                    } elseif (isset($decoded->boutique_id) && (int)$decoded->boutique_id > 0) {
+                        $IdBoutToken = (int)$decoded->boutique_id;
+                    }
+                    if($IdBoutToken>0){
+                        $BoutToken=$nabysy->GetBoutiqueByID($IdBoutToken);
                         $BoutEnCour = $BoutToken;
                         if($BoutEnCour && $BoutEnCour->Id>0){
                             xNAbySyGS::$Main->MaBoutique = $BoutEnCour ;
@@ -156,11 +165,10 @@ Class xAuth
                 //var_dump($decoded);//exit;
                 //xNAbySyGS::$Log->AddToLog("Reponse décodage Token reçu: ".json_encode($decoded));
                 if (isset($decoded->user_data) && is_string($decoded->user_data)){
-                    //xNAbySyGS::$Log->AddToLog('User_Data était un string, on va le décoder ici ... ');
                     $decoded->user_data=json_decode($decoded->user_data);
+                }elseif (isset($decoded->user_data) && is_object($decoded->user_data)){
+                    // Jeton émis par une ancienne version de NAbySy (user_data déjà objet) : accepté tel quel
                 }else{
-                    //var_dump($decoded);
-                    //var_dump($decoded->user_data);
                     $Err = new xErreur;
                     $Err->TxErreur = "Token invalid ou erreur de signature.";
                     $LastTokenErr = $Err ;
@@ -233,12 +241,15 @@ Class xAuth
      * @param string $Algo 
      * @return string 
      */
-    public static function GetTokenFromPayLoad(array $PayLoad, ?string $Key = "nabysygscloud",?string $Algo='HS256'):string{
+    public static function GetTokenFromPayLoad(array $PayLoad, ?string $Key = null,?string $Algo='HS256'):string{
         if (!is_array($PayLoad)){
             return '';
         }
         if (count($PayLoad) == 0){
             return '';
+        }
+        if(!isset($Key) || $Key === ''){
+            $Key = xNAbySyGS::$AUTH_JWT_KEY;
         }
         if(!isset($Key)){
             $Key = "nabysygscloud";

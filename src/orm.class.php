@@ -26,7 +26,7 @@ class xORMHelper implements IORMHelper {
      * @var int
      */
     public int $Id=0 ;
-    private array $RS ;
+    protected array $RS = [] ;
     public xNAbySyGS $Main ;
     public static xNAbySyGS $xMain;
 

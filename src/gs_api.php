@@ -126,141 +126,46 @@ if (!class_exists('N')) {
         }
     }
 
-/** Traitement des Actions interne à NAbySyGS" */
-    //Si nous somme ici alors on pursuivre sur les autres action de l'API
-    $rep=N::ModuleGSFolder().DIRECTORY_SEPARATOR ;
-    $rep=str_replace('\\', DIRECTORY_SEPARATOR, $rep) ;
-    //$rep="./main/rh/zoneaffectation" ;
-    $dossier_action=[] ;
-    if($nabysy::IsDirectory($rep)){
-        if($iteration = opendir($rep)){
-            while(($dos = readdir($iteration)) !== false)
-            {
-               if($dos != "." && $dos != ".." && $dos != "Thumbs.db")  
-                {
-                    $pathfile=$rep.$dos ;
-                    if (is_dir($pathfile)){
-                        $fichier_action=$pathfile."/".$dos."_action.php" ;
-                        //var_dump($fichier_action);
-                        if (file_exists($fichier_action)){
-                            $dossier_action[]=$fichier_action ;
-                            include_once $fichier_action;
-                        }                                
-                    }
-                }
-            }
-            closedir($iteration);  
-        }
-    }
+    /** Traitement des Actions : framework et application hôte, ordre configurable (xNAbySyGS::$HOST_ACTIONS_FIRST) */
+        $dossier_action=[] ;
+        $SourcesFramework = [
+            ['gs',  N::ModuleGSFolder().DIRECTORY_SEPARATOR],
+            ['mod', N::CurrentFolder()."moduleExterne/"],
+        ];
+        $SourcesHote = [
+            ['gs',  N::ModuleGSHostFolder(true).DIRECTORY_SEPARATOR],
+            ['mod', N::CurrentFolder(true)."moduleExterne/"],
+        ];
+        $NAbySySourcesActions = N::$HOST_ACTIONS_FIRST
+            ? array_merge($SourcesHote, $SourcesFramework)
+            : array_merge($SourcesFramework, $SourcesHote);   // défaut : comportement actuel
 
-    //Ajout des APIs des Modules
-    $rep= N::CurrentFolder()."moduleExterne/" ;
-    $rep=str_replace('\\', DIRECTORY_SEPARATOR, $rep) ;
-    //$rep="./main/rh/zoneaffectation" ;
-    if($nabysy::IsDirectory($rep)){
-        if($iteration = opendir($rep)){
-            while(($dos = readdir($iteration)) !== false)
-            {
-               if($dos != "." && $dos != ".." && $dos != "Thumbs.db")  
-                {
-                    $pathfile=$rep.$dos ;
-                    if (is_dir($pathfile)){
-                        if($iteration2 = opendir($pathfile)){
-                            while(($dos2 = readdir($iteration2)) !== false){
-                                if($dos2 != "." && $dos2 != ".." && $dos2 != "Thumbs.db"){
-                                    if (!is_dir($dos2)){
-                                        //On a un fichier vérifions s'il a un _action.php
-                                        $pos = strpos($dos2,"_action.php") ;
-                                        //echo "Pos Pos = ".$pos."</br>" ;
-                                        if ($pos){
-                                            $fichier_action=$pathfile."/".$dos2 ;
-                                            //var_dump($fichier_action);
-                                            if (file_exists($fichier_action)){
-                                                //var_dump($fichier_action);
-                                                $dossier_action[]=$fichier_action ;
-                                                include_once $fichier_action;
-                                            }
-                                        }
-                                    }   
-                                }
-                            }
-                        }
-                                                 
+        foreach ($NAbySySourcesActions as [$NAbySyTypeSource, $NAbySyRepSource]) {
+            $NAbySyRepSource = str_replace('\\', DIRECTORY_SEPARATOR, $NAbySyRepSource);
+            if (!$nabysy::IsDirectory($NAbySyRepSource)) { continue; }
+            foreach ((scandir($NAbySyRepSource) ?: []) as $NAbySyDos) {       // scandir : ordre alphabétique, identique Windows/Linux
+                if ($NAbySyDos == "." || $NAbySyDos == ".." || $NAbySyDos == "Thumbs.db") { continue; }
+                $NAbySyChemin = $NAbySyRepSource.$NAbySyDos;
+                if (!is_dir($NAbySyChemin)) { continue; }
+                if ($NAbySyTypeSource === 'gs') {
+                    $fichier_action = $NAbySyChemin."/".$NAbySyDos."_action.php";
+                    if (file_exists($fichier_action)) {
+                        $dossier_action[] = $fichier_action;
+                        include_once $fichier_action;
                     }
+                    continue;
+                }
+                // moduleExterne : tous les *_action.php du dossier du module
+                foreach ((scandir($NAbySyChemin) ?: []) as $NAbySyFic) {
+                    $fichier_action = $NAbySyChemin."/".$NAbySyFic;
+                    if (is_dir($fichier_action) || !str_ends_with($NAbySyFic, "_action.php")) { continue; }
+                    $dossier_action[] = $fichier_action;
+                    include_once $fichier_action;
                 }
             }
-            closedir($iteration);  
         }
-    }
-/** end region */
+    /** end region */
 
-/** Traitement des Actions définit par l'application Hôte */
-    //Si nous somme ici alors on pursuivre sur les autres action de l'API
-    $rep= N::ModuleGSHostFolder(true).DIRECTORY_SEPARATOR ;
-    $rep=str_replace('\\', DIRECTORY_SEPARATOR, $rep) ;
-    //$rep="./main/rh/zoneaffectation" ;
-    //$dossier_action=[] ;
-    if($nabysy::IsDirectory($rep)){
-        if($iteration = opendir($rep)){
-            while(($dos = readdir($iteration)) !== false)
-            {
-               if($dos != "." && $dos != ".." && $dos != "Thumbs.db")  
-                {
-                    $pathfile=$rep.$dos ;
-                    if (is_dir($pathfile)){
-                        $fichier_action=$pathfile."/".$dos."_action.php" ;
-                        //var_dump($fichier_action);
-                        if (file_exists($fichier_action)){
-                            $dossier_action[]=$fichier_action ;
-                            include_once $fichier_action;
-                        }                                
-                    }
-                }
-            }
-            closedir($iteration);  
-        }
-    }
-
-    //Ajout des APIs des Modules
-    $rep= N::CurrentFolder(true)."moduleExterne/" ;
-    $rep=str_replace('\\', DIRECTORY_SEPARATOR, $rep) ;
-    //$rep="./main/rh/zoneaffectation" ;
-    if($nabysy::IsDirectory($rep)){
-        if($iteration = opendir($rep)){
-            while(($dos = readdir($iteration)) !== false)
-            {
-               if($dos != "." && $dos != ".." && $dos != "Thumbs.db")  
-                {
-                    $pathfile=$rep.$dos ;
-                    if (is_dir($pathfile)){
-                        if($iteration2 = opendir($pathfile)){
-                            while(($dos2 = readdir($iteration2)) !== false){
-                                if($dos2 != "." && $dos2 != ".." && $dos2 != "Thumbs.db"){
-                                    if (!is_dir($dos2)){
-                                        //On a un fichier vérifions s'il a un _action.php
-                                        $pos = strpos($dos2,"_action.php") ;
-                                        //echo "Pos Pos = ".$pos."</br>" ;
-                                        if ($pos){
-                                            $fichier_action=$pathfile."/".$dos2 ;
-                                            //var_dump($fichier_action);
-                                            if (file_exists($fichier_action)){
-                                                //var_dump($fichier_action);
-                                                $dossier_action[]=$fichier_action ;
-                                                include_once $fichier_action;
-                                            }
-                                        }
-                                    }   
-                                }
-                            }
-                        }
-                                                 
-                    }
-                }
-            }
-            closedir($iteration);  
-        }
-    }
-/** end region */
 
     //var_dump($dossier_action);
    $Err->TxErreur='Aucun module ne peut traiter votre demande.';

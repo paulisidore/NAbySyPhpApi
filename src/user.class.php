@@ -203,7 +203,12 @@ Class xUser extends \NAbySy\ORM\xORMHelper {
         if (!isset($Username)){
             $Username=$this->Login ;
         }
-        $Rep = $this->ChargeListe("Login like '".$Username."'");
+        $Username = xNAbySyGS::$db_link->real_escape_string(trim((string)$Username));
+        if ($Username === ''){
+            return null;
+        }
+        $Rep = $this->ChargeListe("Login = '".$Username."'");
+        //$Rep = $this->ChargeListe("Login like '".$Username."'");
         //$TxSQL='select * from '.$this->Boutique->DBName.'.'.$this->TEntete.' where Login like "'.$Username.'" ';
         //var_dump($Rep);exit;
         //$Rep=$this->Main->ReadWrite($TxSQL,false,null);
@@ -236,7 +241,7 @@ Class xUser extends \NAbySy\ORM\xORMHelper {
         if (!isset($IdU)){
             $IdU=$this->Id ;
         }
-        $Rep = $this->ChargeListe("ID='".$IdU."'");
+        $Rep = $this->ChargeListe("ID=".(int)$IdU);
         //$TxSQL='select * from '.$this->Boutique->DBName.'.'.$this->Table.' where Id="'.$IdU.'" ';
         //$Rep=$this->Main->ReadWrite($TxSQL,false,null);
         if (isset($Rep)){
