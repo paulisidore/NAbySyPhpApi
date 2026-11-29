@@ -8,6 +8,7 @@
 
 use NAbySy\GS\Boutique\xBoutique;
 use NAbySy\ORM\xChampDB;
+use NAbySy\ORM\xORMHelper;
 use NAbySy\xNAbySyGS;
 
     class xProduitNC extends xProduit {
@@ -31,6 +32,16 @@ use NAbySy\xNAbySyGS;
             if (isset($CodeBar)){
                 if ($this->IsPdtNC($CodeBar)){
                     $this->ChargeCodeBar($CodeBar);
+                }elseif($this->IsParamPdtNC($CodeBar, $PrixVente, $vCodeBar)){
+                    if($vCodeBar != null){
+                        $PrixVente=$PrixVente ?? 0;
+                        $ParamNC=$this->GetParamPdtNC($vCodeBar, $PrixVente);
+                        if(isset($ParamNC)){
+                            $nPdtNC=$this->ConvertParamNCToPdtNC($ParamNC, $PrixVente);
+                            $this->ChargePdtNC2($nPdtNC);
+                        }
+                    }
+                    
                 }
             }
         }
@@ -68,6 +79,79 @@ use NAbySy\xNAbySyGS;
                 }
             }
             return false;
+        }
+
+        /**
+         * Convertit un ParamPdtNC en xProduitNC
+         * @param xORMHelper $ParamNC 
+         * @return xProduitNC 
+         */
+        public function ConvertParamNCToPdtNC(xORMHelper $ParamNC, float &$PrixVente=0):xProduitNC{
+            $nPdtNC=$this; //new xProduitNC($this->Main,-1,false,null,null,$ParamNC->CODEBAR);
+            $PrecValeurAutoCreate=$nPdtNC->AutoCreate;
+            $nPdtNC->AutoCreate=true;
+            $nPdtNC->DESIGNATION=$ParamNC->LIBELLE;
+            $nPdtNC->CODEBAR=$ParamNC->CODEBAR ;
+            $nPdtNC->RETIRER_TVA=$ParamNC->RETIRER_TVA;
+            $nPdtNC->PrixVenteTTC=$PrixVente;
+            $nPdtNC->PrixAchatTTC=0;
+            $nPdtNC->ID= -1;
+            $nPdtNC->AutoCreate=$PrecValeurAutoCreate;
+            return $nPdtNC;
+        }
+
+        /**
+         * Vérifier si un codebar est paramétré dans la table paramventepdtnc
+         * @param string $CodeBar Le codebar à vérifier
+         * @param float $PrixVente Le prix de vente déduit du codebar si le codebar est paramétré
+         * @return bool Retourne true si le codebar est paramétré, sinon false
+         */
+        public function IsParamPdtNC(string $CodeBar,  &$PrixVente=0, &$VraisCodeBar=null):bool{
+            if($this->MySQL->TableExiste("paramventepdtnc")){
+                //On va rajouter les parametres de vente du produit non classé additionnel
+                $PdtNCAdd=new xORMHelper($this->Main,null,false,"paramventepdtnc");
+                if(!$PdtNCAdd->TableIsEmpty()){
+                    //On recherche si le codebar est paramétré dans la table paramventepdtnc en dédoublant le prix de vente
+                    foreach($PdtNCAdd as $PdtNC){
+                        $CodeBTrouve=$PdtNC->CODEBAR;
+                        if(substr($CodeBar,0,strlen($CodeBTrouve)) === $CodeBTrouve){
+                            //On va déduire le prix de vente, il suit le codebar paramétré dans la table paramventepdtnc
+                            $PrixVente=substr($CodeBar,strlen($CodeBTrouve));
+                            $PrixVente=(float)$PrixVente;
+                            $VraisCodeBar=$CodeBTrouve;
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Retourne le parametre de Codebar NC depuis la table paramventepdtnc si il existe, sinon retourne null
+         * @param string $CodeBar 
+         * @return null|xORMHelper 
+         */
+        public function GetParamPdtNC(string $CodeBar, float &$PrixVente=0):null|xORMHelper{
+            if($this->MySQL->TableExiste("paramventepdtnc")){
+                //On va rajouter les parametres de vente du produit non classé additionnel
+                $PdtNCAdd=new xORMHelper($this->Main,null,false,"paramventepdtnc");
+                if(!$PdtNCAdd->TableIsEmpty()){
+                    
+                    $Critere=" CODEBAR like '".$CodeBar."'";
+                    $Lst=$PdtNCAdd->ChargeListe($Critere);
+                    if($Lst->num_rows>0){
+                        $rw=$Lst->fetch_assoc();
+                        $PdtNCAdd=new xORMHelper($this->Main,$rw['ID'],false,"paramventepdtnc");
+                        $PrecValeurAutoCreate=$PdtNCAdd->AutoCreate;
+                        $PdtNCAdd->AutoCreate=true;
+                        $PdtNCAdd->PrixVenteTTC = $PrixVente;
+                        $PdtNCAdd->AutoCreate=$PrecValeurAutoCreate;
+                        return $PdtNCAdd;
+                    }
+                }
+            }
+            return null;
         }
 
         /**
@@ -174,6 +258,63 @@ use NAbySy\xNAbySyGS;
                 $this->$NomChamp = $Champ->Valeur;
             }
 
+            $this->IsReady=true;
+            return true ;
+        }
+
+        private function ChargePdtNC2(xProduitNC $oPdtNC):bool{
+                        
+            $this->MaListeChamp=[];
+            $nPdtNC = $oPdtNC->ToObject();
+            $PrixVente=$nPdtNC->PrixVenteTTC;
+
+            $Chx=new xChampDB("ISCLOWN",1);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("IDCLOWN",-1);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("CodeBar",$nPdtNC->CODEBAR);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("PrixVenteTTC",$PrixVente);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("PrixAchatTTC",$nPdtNC->PrixAchatTTC);
+            $this->MaListeChamp[]=$Chx;
+            
+
+            $Chx=new xChampDB("Designation",$nPdtNC->DESIGNATION);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("Nom",$nPdtNC->DESIGNATION);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("RETIRER_TVA",(int)$nPdtNC->RETIRER_TVA);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("TVA",(int)$nPdtNC->RETIRER_TVA);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("ID",$nPdtNC->ID);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("IdProduit",$nPdtNC->ID);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("NbUnite",1);
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("UniteD","pcs");
+            $this->MaListeChamp[]=$Chx;
+
+            $Chx=new xChampDB("UniteC","carton");
+            $this->MaListeChamp[]=$Chx;
+
+            foreach($this->MaListeChamp as $Champ){
+                $NomChamp=$Champ->Nom;
+                $this->$NomChamp = $Champ->Valeur;
+            }
             $this->IsReady=true;
             return true ;
         }

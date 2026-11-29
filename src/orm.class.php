@@ -73,6 +73,8 @@ class xORMHelper implements IORMHelper {
      */
     public static string $dataBaseName ='';
 
+    private int $_position_itteration=0;
+
     /**
      * Si vrai l'objet utilisera la connexion de la base de donnée master
      * @var bool
@@ -250,7 +252,7 @@ class xORMHelper implements IORMHelper {
                 return null;
             }
             $DataORM=null;
-            $Limit=$this->position. " , 1";
+            $Limit=$this->_position_itteration. " , 1";
             $Lst=$this->ChargeListe(null,null,"*",null,$Limit);
             if ($Lst){
                 if($Lst->num_rows){
@@ -263,11 +265,11 @@ class xORMHelper implements IORMHelper {
         }
 
         public function next(): void { 
-            $this->position +=1;;
+            $this->_position_itteration +=1;;
         }
 
         public function key(): mixed {
-            return $this->position;
+            return $this->_position_itteration;
         }
 
         public function valid(): bool { 
@@ -286,7 +288,7 @@ class xORMHelper implements IORMHelper {
                 return false;
             }
             $DataORM=null;
-            $Limit=$this->position. " , 1";
+            $Limit=$this->_position_itteration. " , 1";
             $Lst=$this->ChargeListe(null,null,"*",null,$Limit);
             if ($Lst){
                 if($Lst->num_rows){
@@ -297,7 +299,7 @@ class xORMHelper implements IORMHelper {
         }
 
         public function rewind(): void {
-            $this -> position = 0;
+            $this ->_position_itteration = 0;
         }
 
         public function offsetExists(mixed $NChamp): bool { 
