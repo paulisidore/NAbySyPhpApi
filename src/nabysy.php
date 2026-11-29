@@ -22,6 +22,7 @@ include_once 'xNabySyCustomListOf.class.php' ;
 include_once 'erreur.php' ;
 include_once 'notification.class.php';
 include_once 'db.class.php' ;
+include_once 'xNAbySyRequestSanitizer.class.php' ; // lecture et protection des saisies HTTP (anti-injection SQL)
 include_once 'enginehook.i.php';
 
 require_once 'auth.class.php';
