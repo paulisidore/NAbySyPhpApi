@@ -1127,7 +1127,9 @@ class xGSUrlRouterManager{
                     function exportJSON() {
                         const data = {
                             exportDate: new Date().toISOString(),
-                            routers: []
+                            routers: [],
+                            // Routes par ACTION (lecture seule : non modifiables dans la page, ignorées à l\'importation)
+                            actions: window.NAbySyActionsDoc || []
                         };
                         
                         document.querySelectorAll(\'.router-group\').forEach((routerGroup, routerIndex) => {
@@ -1235,7 +1237,10 @@ class xGSUrlRouterManager{
             .action-params { border-collapse: collapse; margin-top: 6px; font-size: 0.95em; }
             .action-params td { border: 1px solid #dee2e6; padding: 4px 8px; vertical-align: top; }
             .action-oblig { color: #e03131; font-weight: bold; }
+            @media print { .actions-filtre { display: none !important; } .action-item { display: block !important; } details.action-module { display: block !important; } }
         </style>';
+        // Données des actions pour l'export JSON de la page (JSON_HEX_* : sans risque dans une balise <script>)
+        $html .= '<script>window.NAbySyActionsDoc = ' . json_encode(array_values($actions), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
         $html .= '<div class="actions-section">';
         $html .= '<h2>⚙️ Routes par ACTION (' . count($actions) . ')</h2>';
         if (count($actions) === 0) {
@@ -1265,12 +1270,14 @@ class xGSUrlRouterManager{
                 }
                 if (!empty($a['Retour'])) { $html .= '<div class="action-ligne"><b>Retour :</b> ' . $h($a['Retour']) . '</div>'; }
                 if (!empty($a['Alias'])) { $html .= '<div class="action-ligne"><b>Autres noms :</b> ' . $h(implode(', ', $a['Alias'])) . '</div>'; }
-                $html .= '<div class="action-ligne" style="font-size:0.85em;color:#868e96">' . $h($a['Fichier'] ?? '') . '</div>';
+                if (!empty($a['Fichier'])) { $html .= '<div class="action-ligne" style="font-size:0.85em;color:#868e96">' . $h($a['Fichier']) . '</div>'; }
                 $html .= '</div>';
             }
             $html .= '</details>';
         }
         $html .= '<script>
+            // Impression / PDF : tous les modules d\'actions dépliés
+            window.addEventListener("beforeprint", () => { document.querySelectorAll("details.action-module").forEach(d => { d.open = true; }); });
             function filtrerActions(t) {
                 t = (t || "").toLowerCase().trim();
                 document.querySelectorAll(".action-item").forEach(el => { el.style.display = (!t || el.dataset.recherche.includes(t)) ? "" : "none"; });

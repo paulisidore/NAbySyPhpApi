@@ -20,6 +20,7 @@
  * Règles :
  *  - Public : VRAI/OUI/1/TRUE (publiée) ou FAUX/NON/0/FALSE. Absente ou action sans balise : privée.
  *  - Seules les actions publiques sont publiées, sauf Liste(true) (ex. option de la CLI).
+ *  - Le chemin du fichier (Fichier) n'est pas publié, sauf Liste(…, true) : la documentation peut être partagée avec des tiers.
  *  - Une action de l'application hôte remplace l'action du framework de même nom : celle du framework n'est pas listée.
  *  - Une balise sans « case » correspondant est listée (ex. ancien nom traduit par l'application).
  *  - Params : liste séparée par des virgules ; « * » après le nom = obligatoire ; texte entre parenthèses = note.
@@ -44,10 +45,11 @@
         /**
          * Liste des actions documentées.
          * @param bool $AvecPrivees Vrai : inclut les actions privées et non balisées (ex. CLI koro)
+         * @param bool $AvecFichier Vrai : ajoute le chemin du fichier d'actions (Fichier), usage interne seulement (ex. CLI koro)
          * @return array Lignes triées par module puis par action :
-         *  [Action, Origine (hote|framework), Module, Fichier, Public, Documentee, Detectee, Acces, Params, Parametres, Retour, Alias, Description]
+         *  [Action, Origine (hote|framework), Module, (Fichier), Public, Documentee, Detectee, Acces, Params, Parametres, Retour, Alias, Description]
          */
-        public static function Liste(bool $AvecPrivees = false): array {
+        public static function Liste(bool $AvecPrivees = false, bool $AvecFichier = false): array {
             $Hote = self::ActionsDesSources(self::SourcesHote(), 'hote');
             $Framework = self::ActionsDesSources(self::SourcesFramework(), 'framework');
             // L'application hôte remplace le framework : même nom d'action (les Alias, souvent limités aux anciennes adresses, ne comptent pas)
@@ -63,6 +65,10 @@
                 $Liste = array_values(array_filter($Liste, fn($A) => $A['Public']));
             }
             usort($Liste, fn($a, $b) => [$a['Origine'], $a['Module'], $a['Action']] <=> [$b['Origine'], $b['Module'], $b['Action']]);
+            if (!$AvecFichier) {
+                // Documentation partageable : pas de chemin interne
+                $Liste = array_map(function ($A) { unset($A['Fichier']); return $A; }, $Liste);
+            }
             return $Liste;
         }
 

@@ -384,7 +384,7 @@ Réponse JSON : les actions publiées sont dans **`Autres.ACTIONS`** (`Contenue`
 
 ```json
 "Autres": { "ACTIONS": [ {
-    "Action": "COMMANDE_GET", "Origine": "hote", "Module": "commande", "Fichier": "gs/commande/commande_action.php",
+    "Action": "COMMANDE_GET", "Origine": "hote", "Module": "commande",
     "Public": true, "Documentee": true, "Detectee": true, "Acces": "connecté",
     "Params": "IDCOMMANDE*, AVEC_LIGNES (1 : avec les lignes)",
     "Parametres": [ {"Nom": "IDCOMMANDE", "Obligatoire": true, "Note": ""}, {"Nom": "AVEC_LIGNES", "Obligatoire": false, "Note": "1 : avec les lignes"} ],
@@ -394,7 +394,7 @@ Réponse JSON : les actions publiées sont dans **`Autres.ACTIONS`** (`Contenue`
 
 La page HTML (`?HTML=1`) ajoute une section **« Routes par ACTION »**, groupée par module, avec un filtre de recherche.
 
-En PHP, `\NAbySy\xNAbySyActionDoc::Liste(true)` renvoie aussi les actions privées et non balisées (usage prévu : option de la CLI `koro`).
+En PHP, `\NAbySy\xNAbySyActionDoc::Liste(true)` renvoie aussi les actions privées et non balisées, et `Liste(true, true)` ajoute le chemin du fichier d'actions (`Fichier`) ; usage interne prévu : option de la CLI `koro`. La documentation publiée (JSON, page, export) ne contient pas ce chemin : elle peut être partagée avec des développeurs tiers.
 
 ### Exemple — Réponse JSON
 
