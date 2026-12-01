@@ -187,6 +187,10 @@ use NAbySy\xUser;
         $Rep=new xNotification();
         $Rep->OK=1;
         $Rep->Contenue = $Liste ;
+        // Routes par ACTION (balises @action), comme USERAPI_DESCRIBE_URL_API_ROUTE : actions publiques, utilisateur autorisé
+        if (N::$UrlRouter::PeutVoirDocumentation()){
+            $Rep->Autres = ['ACTIONS' => \NAbySy\xNAbySyActionDoc::Liste(false)];
+        }
         echo N::getInstance()::$UrlRouter::generateRoutesDocumentationPage($Rep->ToJSON());
         exit;
     }
