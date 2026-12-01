@@ -364,6 +364,10 @@ class xGSUrlRouterManager{
         if (!$isAuthenticated) {
             return self::generateLoginPage();
         }
+        // Connecté sans les droits : formulaire de login avec le motif du refus (aucune donnée de l'utilisateur)
+        if (!self::PeutVoirDocumentation()) {
+            return self::generateLoginPage("Niveau d'accès insuffisant : la documentation de l'API est réservée aux administrateurs.");
+        }
         
         // Décoder le JSON
         $data = json_decode($jsonRoutes, true);
@@ -382,6 +386,8 @@ class xGSUrlRouterManager{
         }
         
         $routes = $data['Contenue'];
+        // Routes par ACTION (xNAbySyActionDoc) : fournies dans Autres.ACTIONS, actions publiques seulement
+        $actions = (isset($data['Autres']['ACTIONS']) && is_array($data['Autres']['ACTIONS'])) ? $data['Autres']['ACTIONS'] : [];
         
         // Définir les méthodes HTTP dans l'ordre du tableau registeredRoute
         $httpMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'ANY'];
@@ -851,6 +857,7 @@ class xGSUrlRouterManager{
                 $html .= '<div class="stat-card"><div class="stat-number">' . $methodCounts['GET'] . '</div><div class="stat-label">GET</div></div>';
                 $html .= '<div class="stat-card"><div class="stat-number">' . $methodCounts['POST'] . '</div><div class="stat-label">POST</div></div>';
                 $html .= '<div class="stat-card"><div class="stat-number">' . ($methodCounts['PUT'] + $methodCounts['DELETE']) . '</div><div class="stat-label">PUT/DELETE</div></div>';
+                $html .= '<div class="stat-card"><div class="stat-number">' . count($actions) . '</div><div class="stat-label">Actions</div></div>';
                 $html .= '</div>';
                 
                 // Générer chaque groupe de routeur
@@ -923,6 +930,9 @@ class xGSUrlRouterManager{
                     $html .= '</div>';
                     $html .= '</div>';
                 }
+
+                // Routes par ACTION, groupées par module (pas de classe « editable » : la sauvegarde locale des routes URL n'est pas décalée)
+                $html .= self::SectionActionsHtml($actions);
                 
                 $html .= '</div>
                 </div>
@@ -955,6 +965,7 @@ class xGSUrlRouterManager{
                         document.querySelectorAll(\'.router-group\').forEach(group => {
                             group.classList.remove(\'collapsed\');
                         });
+                        document.querySelectorAll(\'details.action-module\').forEach(d => { d.open = true; });
                     }
                     
                     // Fonction pour réduire tous les routeurs
@@ -962,6 +973,7 @@ class xGSUrlRouterManager{
                         document.querySelectorAll(\'.router-group\').forEach(group => {
                             group.classList.add(\'collapsed\');
                         });
+                        document.querySelectorAll(\'details.action-module\').forEach(d => { d.open = false; });
                     }
                     
                     // Fonction pour toggle un routeur spécifique
@@ -1202,16 +1214,103 @@ class xGSUrlRouterManager{
     }
 
     /**
+     * Section HTML des routes par ACTION (liste de xNAbySyActionDoc::Liste()), groupées par origine et module
+     * @param array $actions
+     * @return string
+     */
+    public static function SectionActionsHtml(array $actions): string {
+        $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+        $html = '<style>
+            .actions-section { margin-top: 30px; }
+            .actions-section h2 { color: #495057; margin-bottom: 10px; }
+            .actions-filtre { width: 100%; padding: 10px; border: 2px solid #e9ecef; border-radius: 5px; margin-bottom: 15px; font-size: 1em; }
+            details.action-module { border: 2px solid #e9ecef; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+            details.action-module > summary { background: #f1f3f5; padding: 12px 18px; cursor: pointer; font-weight: bold; color: #495057; }
+            .action-item { border-left: 4px solid #20c997; background: #f8f9fa; margin: 12px 18px; padding: 12px 15px; border-radius: 5px; }
+            .action-nom { font-family: \'Courier New\', monospace; font-size: 1.1em; font-weight: bold; color: #212529; }
+            .action-badge { display: inline-block; font-size: 0.75em; padding: 2px 8px; border-radius: 10px; margin-left: 8px; color: white; background: #868e96; vertical-align: middle; }
+            .action-badge.hote { background: #339af0; } .action-badge.framework { background: #9775fa; }
+            .action-ligne { margin-top: 6px; color: #495057; } .action-ligne b { color: #343a40; }
+            .action-params { border-collapse: collapse; margin-top: 6px; font-size: 0.95em; }
+            .action-params td { border: 1px solid #dee2e6; padding: 4px 8px; vertical-align: top; }
+            .action-oblig { color: #e03131; font-weight: bold; }
+        </style>';
+        $html .= '<div class="actions-section">';
+        $html .= '<h2>⚙️ Routes par ACTION (' . count($actions) . ')</h2>';
+        if (count($actions) === 0) {
+            $html .= '<div class="no-routes">Aucune action publique documentée (balise @action avec Public: VRAI).</div></div>';
+            return $html;
+        }
+        $html .= '<input class="actions-filtre" type="search" placeholder="Filtrer les actions (nom, paramètre, description)…" oninput="filtrerActions(this.value)">';
+        $groupes = [];
+        foreach ($actions as $a) {
+            $groupes[(($a['Origine'] ?? '') === 'framework' ? 'Framework' : 'Application') . ' — ' . ($a['Module'] ?? '')][] = $a;
+        }
+        foreach ($groupes as $titre => $liste) {
+            $html .= '<details class="action-module"><summary>' . $h($titre) . ' (' . count($liste) . ')</summary>';
+            foreach ($liste as $a) {
+                $html .= '<div class="action-item" data-recherche="' . $h(mb_strtolower(($a['Action'] ?? '') . ' ' . ($a['Params'] ?? '') . ' ' . ($a['Description'] ?? '') . ' ' . implode(' ', $a['Alias'] ?? []), 'UTF-8')) . '">';
+                $html .= '<span class="action-nom">Action=' . $h($a['Action'] ?? '') . '</span>';
+                $html .= '<span class="action-badge ' . $h($a['Origine'] ?? '') . '">' . ((($a['Origine'] ?? '') === 'framework') ? 'framework' : 'application') . '</span>';
+                if (empty($a['Detectee'])) { $html .= '<span class="action-badge" title="Balise sans « case » : nom traité autrement (ex. ancien nom traduit)">déclarée</span>'; }
+                if (!empty($a['Description'])) { $html .= '<div class="action-ligne">' . $h($a['Description']) . '</div>'; }
+                if (!empty($a['Acces'])) { $html .= '<div class="action-ligne"><b>Accès :</b> ' . $h($a['Acces']) . '</div>'; }
+                if (!empty($a['Parametres'])) {
+                    $html .= '<div class="action-ligne"><b>Paramètres :</b></div><table class="action-params">';
+                    foreach ($a['Parametres'] as $p) {
+                        $html .= '<tr><td><code>' . $h($p['Nom'] ?? '') . '</code>' . (!empty($p['Obligatoire']) ? ' <span class="action-oblig" title="obligatoire">*</span>' : '') . '</td><td>' . $h($p['Note'] ?? '') . '</td></tr>';
+                    }
+                    $html .= '</table>';
+                }
+                if (!empty($a['Retour'])) { $html .= '<div class="action-ligne"><b>Retour :</b> ' . $h($a['Retour']) . '</div>'; }
+                if (!empty($a['Alias'])) { $html .= '<div class="action-ligne"><b>Autres noms :</b> ' . $h(implode(', ', $a['Alias'])) . '</div>'; }
+                $html .= '<div class="action-ligne" style="font-size:0.85em;color:#868e96">' . $h($a['Fichier'] ?? '') . '</div>';
+                $html .= '</div>';
+            }
+            $html .= '</details>';
+        }
+        $html .= '<script>
+            function filtrerActions(t) {
+                t = (t || "").toLowerCase().trim();
+                document.querySelectorAll(".action-item").forEach(el => { el.style.display = (!t || el.dataset.recherche.includes(t)) ? "" : "none"; });
+                document.querySelectorAll("details.action-module").forEach(d => {
+                    const visibles = Array.from(d.querySelectorAll(".action-item")).some(el => el.style.display !== "none");
+                    d.style.display = visibles ? "" : "none";
+                    if (t) { d.open = visibles; }
+                });
+            }
+        </script>';
+        $html .= '</div>';
+        return $html;
+    }
+
+    /**
+     * Accès à la documentation de l'API : utilisateur connecté (Id > 0) ET administrateur
+     * (NiveauAcces >= 4 ou acces = 'Administrateur'). Règle unique pour le JSON et la page HTML.
+     * @return bool
+     */
+    public static function PeutVoirDocumentation(): bool {
+        $U = self::$Main->User ?? null;
+        if (!isset($U) || !isset($U->Id) || (int)$U->Id <= 0) {
+            return false;
+        }
+        return (int)$U->NiveauAcces >= 4 || $U->acces === 'Administrateur';
+    }
+
+    /**
      * Génère la page de login
+     * @param string|null $Message Motif affiché (ex. accès refusé) ; sinon « Identifiants incorrects » si LOGIN/PASSWORD reçus
      * @return string Le HTML de la page de login
      */
-    public static function generateLoginPage() {
+    public static function generateLoginPage(?string $Message = null) {
         // Récupérer le chemin du fichier actuel pour construire le chemin vers auth.php
         $currentFile = isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '';
         
         // Vérifier s'il y a une erreur de connexion
         $errorMessage = '';
-        if (isset($_REQUEST['LOGIN']) && isset($_REQUEST['PASSWORD'])) {
+        if (isset($Message) && $Message !== '') {
+            $errorMessage = '<div class="alert alert-danger">⛔ ' . htmlspecialchars($Message, ENT_QUOTES, 'UTF-8') . '</div>';
+        } elseif (isset($_REQUEST['LOGIN']) && isset($_REQUEST['PASSWORD'])) {
             $errorMessage = '<div class="alert alert-danger">❌ Identifiants incorrects. Veuillez réessayer.</div>';
         }
     

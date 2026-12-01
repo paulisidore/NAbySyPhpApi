@@ -372,26 +372,28 @@ use NAbySy\xUser;
             $Rep=new xNotification();
             $Rep->OK=1;
             $Rep->Contenue = $Liste ;
+            // Routes par ACTION (balises @action) : seulement les actions publiques, et seulement pour un utilisateur autorisé
+            if (N::$UrlRouter::PeutVoirDocumentation()){
+                $Rep->Autres = ['ACTIONS' => \NAbySy\xNAbySyActionDoc::Liste(false)];
+            }
             if(isset($PARAM['HTML']) && (int)$PARAM['HTML']>0){
                 //On va carrément retourner la page HTML
                 $txtHtml = N::getInstance()::$UrlRouter::generateRoutesDocumentationPage($Rep->ToJSON());
                 echo $txtHtml;
                 exit;
             }
-            if (!isset($nabysy->User)){
+            // Même règle que la page HTML ; la réponse de refus ne contient aucune donnée de l'utilisateur
+            if (!isset($nabysy->User) || (int)$nabysy->User->Id <= 0){
                 $Err->TxErreur = "Authentification requise.";
                 $reponse=json_encode($Err) ;
                 echo $reponse ;
                 exit;
             }
-            if (isset($nabysy->User)){
-                if ((int)$nabysy->User->NiveauAcces < 4 && $nabysy->User->acces !== 'Administrateur'){
-                    $Err->TxErreur = "Niveau d'accès insuffisant pour cette opération.";
-                    $Err->Autres = $nabysy->User->ToObject() ;
-                    $reponse=json_encode($Err) ;
-                    echo $reponse ;
-                    exit;
-                }
+            if (!N::$UrlRouter::PeutVoirDocumentation()){
+                $Err->TxErreur = "Niveau d'accès insuffisant pour cette opération.";
+                $reponse=json_encode($Err) ;
+                echo $reponse ;
+                exit;
             }
             echo json_encode($Rep);
             exit;

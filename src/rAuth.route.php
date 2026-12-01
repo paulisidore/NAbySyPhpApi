@@ -76,7 +76,9 @@ class rAuth extends xNAbySyUrlRouterHelper {
             if ($User->CheckPassword($Password)){
                 $Token=$User->GetToken();
             }
-            N::$NO_AUTH=false;
+            // Identifiants refusés : pas de contrôle d'authentification, pour réafficher le formulaire avec « Identifiants incorrects »
+            // (sans jeton, la page de documentation affiche toujours le formulaire de connexion)
+            N::$NO_AUTH = !isset($Token);
             $_REQUEST['Action']="USERAPI_DESCRIBE_URL_API_ROUTE" ;
             $_REQUEST['HTML']=1;
             if(isset($Token)){

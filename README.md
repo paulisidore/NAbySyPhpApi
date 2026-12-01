@@ -315,11 +315,13 @@ GET  ENDPOINT/api/describe?HTML=1
 
 L'endpoint est disponible **dès le premier lancement**, même si `db_structure.php` est vide. Les routes internes du framework y figurent toujours à titre de référence.
 
-> La documentation est pour l'instant limitée aux routes déclarées via le routage URL (`GenerateUrlRouteController`).
+> La documentation présente les routes URL (`GenerateUrlRouteController`) et les **routes par Action** balisées `@action` avec `Public: VRAI` (voir « Documenter les routes par Action »).
+>
+> Prérequis : `appinfos.php` doit appeler `N::ReadUrlRouterRequest();` avant `N::ReadHttpRequest();`, sinon `/api/describe` répond « Action non définit ! ».
 
 ### Authentification
 
-L'accès à `/api/describe` (JSON ou HTML) est protégé par les **credentials de la table utilisateur** créée automatiquement lors du setup initial. Des accès supplémentaires peuvent être ajoutés directement dans cette table.
+L'accès à `/api/describe` (JSON ou HTML) est protégé par les **credentials de la table utilisateur** créée automatiquement lors du setup initial, et **réservé aux administrateurs** (`NiveauAcces` ≥ 4 ou accès `Administrateur`). Un utilisateur connecté sans ces droits reçoit « Niveau d'accès insuffisant » (JSON) ou le formulaire de connexion avec ce message (HTML) ; aucune donnée de son compte n'est renvoyée.
 
 ### Version Web Interactive (`?HTML=1`)
 
@@ -332,6 +334,67 @@ La page web propose :
 * **Import JSON** — pour recharger une description précédemment exportée et retrouver vos annotations
 
 > Les annotations (titres, commentaires) ne sont pas stockées côté serveur. C'est l'utilisateur qui gère ses exports/imports, garantissant une totale portabilité sans aucune dépendance serveur.
+
+### Documenter les routes par Action (`@action`)
+
+Les actions traitées par les fichiers `*_action.php` (`gs/<dossier>/<dossier>_action.php` et `moduleExterne/<module>/*_action.php`) sont ajoutées à la documentation à partir de leur code, **sans l'exécuter** : les `case 'NOM':` du fichier et les balises `@action` de ses commentaires de documentation (`/** … */`).
+
+**Modèle de balise** (un bloc par action, de préférence dans l'en-tête du fichier d'actions) :
+
+```php
+/**
+ * @file commande_action.php
+ * Commandes clients.
+ *
+ * @action COMMANDE_GET
+ *   Public: VRAI
+ *   Acces: connecté
+ *   Params: IDCOMMANDE*, AVEC_LIGNES (1 : avec les lignes)
+ *   Retour: la commande
+ *   Alias: GET_CMD (ancienne adresse commande_old.php)
+ *   Description: Lit une commande.
+ *
+ * @action COMMANDE_DELETE
+ *   Public: FAUX
+ *   Acces: niveau 4
+ *   Params: IDCOMMANDE*
+ *   Description: Supprime une commande (usage interne).
+ */
+```
+
+| Clé | Rôle |
+|---|---|
+| `@action NOM` | Début du bloc : nom exact de l'action (paramètre `Action`) |
+| `Public` | `VRAI` / `OUI` / `1` : publiée dans la documentation ; `FAUX` / `NON` / `0` : privée. **Absente : privée** |
+| `Acces` (ou `Accès`) | Qui peut appeler l'action (connecté, niveau, droit…) |
+| `Params` (ou `Parametres`) | Paramètres séparés par des virgules ; `*` après le nom = obligatoire ; texte entre parenthèses = note. Les virgules entre `()`, `[]` ou `{}` ne séparent pas |
+| `Retour` | Contenu de la réponse |
+| `Alias` | Autres noms acceptés (texte libre, séparés par des virgules), affichés seulement |
+| `Description` | Rôle de l'action |
+
+Règles :
+
+* Une ligne sans clé connue prolonge la valeur précédente (description ou paramètres sur plusieurs lignes) ; **une ligne vide ou une autre balise `@…` termine le bloc**.
+* **Seules les actions `Public: VRAI` sont publiées.** Une action trouvée dans un `case` sans balise est privée.
+* Une action de l'application hôte **remplace** l'action du framework de même nom : celle du framework n'est pas documentée (c'est celle de l'application qui est utilisée).
+* Une balise sans `case` correspondant est documentée quand même (action traitée ailleurs, par exemple avant le framework).
+* `@action-detection NON` dans un commentaire du fichier : ses `case` sont ignorés et seules ses balises comptent (fichier dont le `switch` porte sur une partie du nom, par exemple un verbe).
+
+Réponse JSON : les actions publiées sont dans **`Autres.ACTIONS`** (`Contenue` garde les routes URL) :
+
+```json
+"Autres": { "ACTIONS": [ {
+    "Action": "COMMANDE_GET", "Origine": "hote", "Module": "commande", "Fichier": "gs/commande/commande_action.php",
+    "Public": true, "Documentee": true, "Detectee": true, "Acces": "connecté",
+    "Params": "IDCOMMANDE*, AVEC_LIGNES (1 : avec les lignes)",
+    "Parametres": [ {"Nom": "IDCOMMANDE", "Obligatoire": true, "Note": ""}, {"Nom": "AVEC_LIGNES", "Obligatoire": false, "Note": "1 : avec les lignes"} ],
+    "Retour": "la commande", "Alias": ["GET_CMD (ancienne adresse commande_old.php)"], "Description": "Lit une commande."
+} ] }
+```
+
+La page HTML (`?HTML=1`) ajoute une section **« Routes par ACTION »**, groupée par module, avec un filtre de recherche.
+
+En PHP, `\NAbySy\xNAbySyActionDoc::Liste(true)` renvoie aussi les actions privées et non balisées (usage prévu : option de la CLI `koro`).
 
 ### Exemple — Réponse JSON
 

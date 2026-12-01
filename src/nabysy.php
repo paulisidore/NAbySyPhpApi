@@ -56,6 +56,7 @@ include_once 'lib/ModulePaieManager/ModulePaieManager.i.php';
 
 include_once 'GsModuleManager.class.php' ;
 include_once 'GSUrlRouterManager.class.php';
+include_once 'xNAbySyActionDoc.class.php'; // documentation des actions (balises @action), utilisée par /api/describe
 include_once 'xNAbySyApiProxy.class.php';
 
 include_once 'xCacheFileMGR.class.php';
